@@ -202,6 +202,30 @@ def check_header(fieldnames: list[str]) -> None:
         raise ValidationError(f"header has {'; '.join(problems)} (expected: {expected})")
 
 
+def transaction_errors(
+    id_text: str,
+    date_text: str,
+    kind_text: str,
+    category_text: str,
+    amount_text: str,
+    currency_text: str,
+) -> list[str]:
+    """Check every field of one transaction and return all the problems found.
+
+    Returns:
+        One message per invalid field; an empty list if the record is valid.
+    """
+    problems = [
+        id_error(id_text),
+        date_error(date_text),
+        kind_error(kind_text),
+        category_error(category_text, kind_text),
+        amount_error(amount_text),
+        currency_error(currency_text),
+    ]
+    return [message for message in problems if message is not None]
+
+
 def build_transaction(
     id_text: str,
     date_text: str,
@@ -215,15 +239,9 @@ def build_transaction(
     Raises:
         ValidationError: With one message per invalid field.
     """
-    problems = [
-        id_error(id_text),
-        date_error(date_text),
-        kind_error(kind_text),
-        category_error(category_text, kind_text),
-        amount_error(amount_text),
-        currency_error(currency_text),
-    ]
-    errors = [message for message in problems if message is not None]
+    errors = transaction_errors(
+        id_text, date_text, kind_text, category_text, amount_text, currency_text
+    )
     if errors:
         raise ValidationError(errors)
 

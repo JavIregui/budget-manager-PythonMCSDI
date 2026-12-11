@@ -47,8 +47,14 @@ def test_failed_save_keeps_the_previous_file(ledger, data_file):
     assert data_file.read_text(encoding="utf-8") == before
 
 
-def test_sample_file_has_17_valid_and_15_invalid_rows(sample_csv):
-    result = storage.import_csv(sample_csv)
+def test_valid_sample_has_24_valid_rows_and_no_errors(valid_csv):
+    result = storage.import_csv(valid_csv)
+    assert len(result.transactions) == 24
+    assert result.errors == []
+
+
+def test_invalid_sample_has_17_valid_and_15_invalid_rows(invalid_csv):
+    result = storage.import_csv(invalid_csv)
     assert len(result.transactions) == 17
     assert len(result.errors) == 15
     assert "Row 19: amount must be > 0 (got '-12.00'); use kind to mark expenses" in result.errors

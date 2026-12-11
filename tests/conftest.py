@@ -26,6 +26,12 @@ def data_file(tmp_path):
 
 
 @pytest.fixture
-def sample_csv():
-    """The sample file delivered with the project."""
+def valid_csv():
+    """Sample with 24 valid rows: 3 months, EUR and USD, income and expenses."""
     return Path(__file__).parent.parent / "data" / "sample_transactions.csv"
+
+
+@pytest.fixture
+def invalid_csv():
+    """Sample with 17 valid rows and 15 invalid ones (duplicate id, bad dates, bad amounts...)."""
+    return Path(__file__).parent.parent / "data" / "sample_invalid.csv"

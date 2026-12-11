@@ -1,0 +1,17 @@
+row,id,date,kind,category,amount,currency,reason
+4,T003,2026-09-02,expense,food,18.50,EUR,"duplicate id T003 (rows 4, 30)"
+19,T018,2026-09-06,expense,food,-12.00,EUR,amount must be > 0 (got '-12.00'); use kind to mark expenses
+20,T019,2026-09-07,expense,food,0,EUR,amount must be > 0 (got '0')
+21,T020,2026-09-09,expense,gym,45.00,EUR,"category 'gym' is not valid for expense; choose one of: entertainment, food, health, housing, other, shopping, transport, utilities"
+22,T021,2026-02-30,expense,food,10.00,EUR,date '2026-02-30' does not exist in the calendar
+23,T022,04/09/2026,expense,food,10.00,EUR,date must use ISO format YYYY-MM-DD (got '04/09/2026')
+24,T023,2026-09-11,refund,food,10.00,EUR,kind must be expense | income (got 'refund')
+25,T024,2026-09-13,income,food,10.00,EUR,"category 'food' is not valid for income; choose one of: gift, investment, other, salary"
+26,T025,2026-09-14,expense,food,"18,50",EUR,"amount must be a number with a dot as decimal separator, e.g. 18.50 (got '18,50')"
+27,T026,2026-09-16,expense,food,12.345,EUR,amount must have at most 2 decimals (got '12.345')
+28,T027,2026-09-17,expense,food,,EUR,amount is required
+29,T028,2026-09-19,expense,food,10.00,BTC,"currency must be one of EUR, GBP, USD (got 'BTC')"
+30,T003,2026-09-21,expense,food,9.00,EUR,"duplicate id T003 (rows 4, 30)"
+31,X29,2026-09-22,expense,food,9.00,EUR,id must look like T001 (got 'X29')
+32,T030,2026-09-23,expense,transport,1000000.01,EUR,amount must be <= 1000000.00 (got '1000000.01')
+33,T031,2026-09-24,expense,food,abc,EUR,"amount must be a number with a dot as decimal separator, e.g. 18.50 (got 'abc')"

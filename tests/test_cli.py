@@ -46,22 +46,22 @@ def test_wrong_option_is_a_usage_error_with_code_2(data_file):
     assert exit_info.value.code == 2
 
 
-def test_import_is_all_or_nothing_by_default(data_file, sample_csv, capsys):
-    assert run(data_file, "import", str(sample_csv)) == 1
+def test_import_is_all_or_nothing_by_default(data_file, invalid_csv, capsys):
+    assert run(data_file, "import", str(invalid_csv)) == 1
     assert not data_file.exists()
     assert "Nothing imported" in capsys.readouterr().err
 
 
-def test_importing_the_same_file_twice_adds_nothing_the_second_time(data_file, sample_csv, capsys):
-    assert run(data_file, "import", str(sample_csv), "--skip-invalid") == 0
+def test_importing_the_same_file_twice_adds_nothing_the_second_time(data_file, invalid_csv, capsys):
+    assert run(data_file, "import", str(invalid_csv), "--skip-invalid") == 0
     assert len(storage.load_ledger(data_file)) == 17
-    assert run(data_file, "import", str(sample_csv), "--skip-invalid") == 0
+    assert run(data_file, "import", str(invalid_csv), "--skip-invalid") == 0
     assert len(storage.load_ledger(data_file)) == 17
     assert "Imported 0 transaction(s)" in capsys.readouterr().out
 
 
-def test_validate_returns_1_when_there_are_errors(tmp_path, sample_csv):
-    assert cli.main(["validate", str(sample_csv)]) == 1
+def test_validate_returns_1_when_there_are_errors(tmp_path, invalid_csv):
+    assert cli.main(["validate", str(invalid_csv)]) == 1
     good_file = tmp_path / "good.csv"
     good_file.write_text(
         "id,date,kind,category,amount,currency\nT001,2026-09-01,expense,food,1.00,EUR\n",

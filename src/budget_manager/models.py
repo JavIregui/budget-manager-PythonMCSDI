@@ -31,7 +31,7 @@ CATEGORIES = {
     INCOME: {"salary", "gift", "investment", "other"},
 }
 
-# ISO currency codes supported in this release. Totals never mix currencies.
+# ISO currency codes supported by the program. Totals never mix currencies.
 CURRENCIES = {"EUR", "USD", "GBP"}
 DEFAULT_CURRENCY = "EUR"
 

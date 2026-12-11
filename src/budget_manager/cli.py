@@ -20,7 +20,8 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from budget_manager import services, storage
+from budget_manager import analysis, dataset, report, services, storage
+from budget_manager.dataset import DataError
 from budget_manager.models import (
     CATEGORIES,
     CURRENCIES,
@@ -28,6 +29,7 @@ from budget_manager.models import (
     KINDS,
     Transaction,
 )
+from budget_manager.report import ExportError
 from budget_manager.services import CurrencySummary
 from budget_manager.storage import StorageError
 from budget_manager.validation import (
@@ -43,6 +45,7 @@ EXIT_OK = 0
 EXIT_ERROR = 1
 
 DEFAULT_DATA_FILE = Path("data") / "transactions.csv"
+DEFAULT_REPORTS_DIR = Path("reports")
 
 
 # --------------------------------------------------------------------------
@@ -66,11 +69,18 @@ def add_filter_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--to", dest="end", type=iso_date, help="YYYY-MM-DD (included)")
 
 
+def add_analysis_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("file", type=Path, help="transactions CSV file to analyse")
+    parser.add_argument("--month", help="only this year-month, YYYY-MM")
+    parser.add_argument("--category", help="only this category, e.g. food")
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Create the argument parser with all the subcommands."""
     parser = argparse.ArgumentParser(
         prog="budget-manager",
-        description="Track income and expenses in a validated CSV ledger. "
+        description="Track income and expenses in a validated CSV ledger, and analyse "
+        "transaction files with pandas (analyse, export). "
         "Run it without a command to open the interactive menu.",
     )
     parser.add_argument(
@@ -108,6 +118,24 @@ def build_parser() -> argparse.ArgumentParser:
 
     validate = subparsers.add_parser("validate", help="check a CSV file without importing it")
     validate.add_argument("file", type=Path)
+
+    analyse = subparsers.add_parser(
+        "analyse",
+        aliases=["analyze"],
+        help="check a CSV file and analyse it with pandas (the file is not changed)",
+    )
+    add_analysis_arguments(analyse)
+
+    export = subparsers.add_parser(
+        "export", help="write the monthly summary and category ranking as CSV files"
+    )
+    add_analysis_arguments(export)
+    export.add_argument(
+        "--out",
+        type=Path,
+        default=DEFAULT_REPORTS_DIR,
+        help=f"folder for the CSV reports (default: {DEFAULT_REPORTS_DIR})",
+    )
 
     subparsers.add_parser("undo", help="remove the last added transaction")
     subparsers.add_parser("backup", help="copy the ledger to data/backups/")
@@ -170,6 +198,70 @@ def command_validate(args: argparse.Namespace) -> int:
     return EXIT_ERROR
 
 
+def command_analyse(args: argparse.Namespace) -> int:
+    return analyse_file(args.file, args.month, args.category)
+
+
+def command_export(args: argparse.Namespace) -> int:
+    return export_file(args.file, args.month, args.category, args.out)
+
+
+def analyse_file(path: Path, month: str | None, category: str | None) -> int:
+    """Check the file, report invalid rows, then analyse the valid ones.
+
+    Used by the analyse command and by the interactive menu.
+    """
+    analysis.check_filters(month, category)  # report filter typos first
+    transactions = load_for_analysis(path)
+    if transactions is None:
+        return EXIT_ERROR
+
+    filtered = analysis.filter_transactions(transactions, month, category)
+    filters = report.describe_filters(month, category)
+    if len(filtered) == 0:
+        print(f"\nNo valid transactions match the filters ({filters}).")
+        return EXIT_OK
+    print()
+    print(report.format_analysis(filtered, filters))
+    return EXIT_OK
+
+
+def export_file(path: Path, month: str | None, category: str | None, out_dir: Path) -> int:
+    """Check the file, then write the reports of the valid (and filtered) rows.
+
+    Used by the export command and by the interactive menu.
+    """
+    analysis.check_filters(month, category)
+    transactions, invalid = dataset.load_and_validate(path)
+    print(report.format_quality(path, transactions, invalid))
+    filtered = analysis.filter_transactions(transactions, month, category)
+    filters = report.describe_filters(month, category)
+    if len(filtered) == 0:
+        print_error(f"Nothing exported: no valid transactions match the filters ({filters}).")
+        return EXIT_ERROR
+
+    written = report.export_reports(filtered, invalid, path, out_dir)
+    print(f"\nFilters: {filters}")
+    for written_path in written:
+        print(f"Exported {written_path}")
+    return EXIT_OK
+
+
+def load_for_analysis(path: Path):
+    """Load and validate a CSV file and print its data-quality report.
+
+    Returns:
+        The valid transactions, or None if there are none to analyse
+        (the reason is printed on stderr).
+    """
+    transactions, invalid = dataset.load_and_validate(path)
+    print(report.format_quality(path, transactions, invalid))
+    if len(transactions) == 0:
+        print_error(f"Nothing to analyse: {path} has no valid transactions. Fix the rows above.")
+        return None
+    return transactions
+
+
 def command_undo(args: argparse.Namespace) -> int:
     ledger, removed = services.undo_last(storage.load_ledger(args.data))
     storage.save_ledger(args.data, ledger)
@@ -199,6 +291,9 @@ COMMANDS = {
     "summary": command_summary,
     "import": command_import,
     "validate": command_validate,
+    "analyse": command_analyse,
+    "analyze": command_analyse,
+    "export": command_export,
     "undo": command_undo,
     "backup": command_backup,
     "categories": command_categories,
@@ -229,6 +324,8 @@ MENU = """
   4) Undo last transaction
   5) Import CSV file
   6) Show categories
+  7) Analyse a CSV file (pandas)
+  8) Export reports to CSV files
   q) Quit"""
 
 
@@ -248,6 +345,8 @@ def run_interactive(data: Path, ask_user=input) -> int:
         "4": menu_undo,
         "5": menu_import,
         "6": menu_categories,
+        "7": menu_analyse,
+        "8": menu_export,
     }
     print(f"Ledger: {data}")
     while True:
@@ -261,11 +360,11 @@ def run_interactive(data: Path, ask_user=input) -> int:
             print("Goodbye.")
             return EXIT_OK
         if choice not in actions:
-            print(f"'{choice}' is not an option. Type a number from 1 to 6, or q to quit.")
+            print(f"'{choice}' is not an option. Type a number from 1 to 8, or q to quit.")
             continue
         try:
             actions[choice](data, ask_user)
-        except (ValidationError, StorageError) as error:
+        except (ValidationError, StorageError, DataError, ExportError) as error:
             print(f"Error: {error}")
         except EOFError:
             print()
@@ -359,6 +458,33 @@ def menu_categories(data: Path, ask_user) -> None:
     print(format_vocabulary())
 
 
+def ask_analysis_options(data: Path, ask_user) -> tuple[Path, str | None, str | None]:
+    """Ask for the file and the optional filters (Enter = default / no filter)."""
+    path = Path(ask_user(f"CSV file to analyse [{data}]: ").strip() or str(data))
+    month = ask_until_valid(
+        ask_user,
+        "Month YYYY-MM (Enter = all months)",
+        lambda raw: analysis.check_filters(month=raw or None)[0],
+    )
+    category = ask_until_valid(
+        ask_user,
+        "Category (Enter = all categories)",
+        lambda raw: analysis.check_filters(category=raw or None)[1],
+    )
+    return path, month, category
+
+
+def menu_analyse(data: Path, ask_user) -> None:
+    path, month, category = ask_analysis_options(data, ask_user)
+    analyse_file(path, month, category)
+
+
+def menu_export(data: Path, ask_user) -> None:
+    path, month, category = ask_analysis_options(data, ask_user)
+    answer = ask_user(f"Folder for the reports [{DEFAULT_REPORTS_DIR}]: ").strip()
+    export_file(path, month, category, Path(answer or DEFAULT_REPORTS_DIR))
+
+
 # --------------------------------------------------------------------------
 # Formatting (presentation only)
 # --------------------------------------------------------------------------
@@ -449,6 +575,12 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_ERROR
     except StorageError as error:
         print_error(f"Storage error: {error}")
+        return EXIT_ERROR
+    except DataError as error:
+        print_error(f"Data error: {error}")
+        return EXIT_ERROR
+    except ExportError as error:
+        print_error(f"Export error: {error}")
         return EXIT_ERROR
     except KeyboardInterrupt:
         print_error("\nInterrupted.")

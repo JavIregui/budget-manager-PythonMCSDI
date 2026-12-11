@@ -76,9 +76,9 @@ def test_amount_rejects_malformed_text():
     assert amount_error("") == "amount is required"
     assert amount_error("12.345") == "amount must have at most 2 decimals (got '12.345')"
     for text in ["18,50", "1e3", "abc", "nan", "1.2.3", "."]:
-        message = amount_error(text)
-        assert message is not None, text
-        assert "dot as decimal separator" in message
+        assert amount_error(text) == (
+            f"amount must be a number with a dot as decimal separator, e.g. 18.50 (got '{text}')"
+        ), text
 
 
 # ---- other fields --------------------------------------------------------
@@ -96,7 +96,7 @@ def test_date_rejects_days_that_do_not_exist():
 
 def test_leap_day_is_accepted_only_in_leap_years():
     assert parse_date("2028-02-29").isoformat() == "2028-02-29"
-    assert date_error("2026-02-29") is not None
+    assert date_error("2026-02-29") == "date '2026-02-29' does not exist in the calendar"
 
 
 def test_unknown_kind_is_rejected():
@@ -117,8 +117,14 @@ def test_category_must_match_the_kind():
 
 
 def test_removed_categories_are_no_longer_valid():
-    assert category_error("education", "expense") is not None
-    assert category_error("freelance", "income") is not None
+    assert category_error("education", "expense") == (
+        "category 'education' is not valid for expense; choose one of: entertainment, food, "
+        "health, housing, other, shopping, transport, utilities"
+    )
+    assert category_error("freelance", "income") == (
+        "category 'freelance' is not valid for income; choose one of: gift, investment, "
+        "other, salary"
+    )
 
 
 def test_unsupported_currency_is_rejected():

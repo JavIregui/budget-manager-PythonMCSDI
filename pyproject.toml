@@ -1,13 +1,15 @@
 [project]
 name = "budget-manager"
-version = "0.1.0"
-description = "Interactive personal budget manager: validated CSV ledger with a CLI (Release 1)."
+version = "0.2.0"
+description = "Personal budget manager: validated CSV ledger with a CLI (Practice 1) and pandas analysis with CSV reports (Practice 2)."
 readme = "README.md"
 authors = [
     { name = "Javier Iregui", email = "56272681+JavIregui@users.noreply.github.com" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "pandas>=3.1.2",
+]
 
 [project.scripts]
 budget-manager = "budget_manager:start"
@@ -32,3 +34,6 @@ target-version = "py314"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
+# B905 asks for zip(..., strict=True), which we did not see in class.
+# Our zips always pair columns of the same DataFrame, so they have equal length.
+ignore = ["B905"]
