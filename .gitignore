@@ -1,0 +1,17 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Local ledger and backups (generated at runtime)
+data/transactions.csv
+data/backups/
+data/*.tmp
+.pytest_cache/
+.ruff_cache/

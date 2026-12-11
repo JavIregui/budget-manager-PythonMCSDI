@@ -1,0 +1,34 @@
+[project]
+name = "budget-manager"
+version = "0.1.0"
+description = "Interactive personal budget manager: validated CSV ledger with a CLI (Release 1)."
+readme = "README.md"
+authors = [
+    { name = "Javier Iregui", email = "56272681+JavIregui@users.noreply.github.com" }
+]
+requires-python = ">=3.14"
+dependencies = []
+
+[project.scripts]
+budget-manager = "budget_manager:start"
+
+[build-system]
+requires = ["uv_build>=0.12.19,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
